@@ -47,8 +47,8 @@
 </script>
 <style>html,body{margin:0;height:100%;background:#060520;color:#fff;font-family:sans-serif}
 /* The player centers its <video> with left:50%+transform:translateX(-50%), but this old engine
-   ignores transform on the video punch-through plane, pinning it to the right half. Force the box
-   directly (transform:none is essential, or clearing left:50% would shove it off the left edge). */
+   ignores transform on the video punch-through plane, pinning it to the right half. position:fixed
+   + stripping ancestor transforms (so fixed isn't captured) anchors it full-screen at left:0. */
 video[data-force-fs="1"]{position:fixed!important;left:0!important;top:0!important;right:auto!important;bottom:auto!important;width:100%!important;height:100%!important;min-width:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;-webkit-transform:none!important;transform:none!important;object-fit:contain!important}
 #msg{position:fixed;left:0;top:0;right:0;font-size:14px;white-space:pre-wrap;pointer-events:none;color:#9f9}</style>
 </head><body><div id="root"></div><div id="msg">JOJ play…</div>
@@ -91,17 +91,16 @@ video[data-force-fs="1"]{position:fixed!important;left:0!important;top:0!importa
     for (var i=0;i<vs.length;i++){ var v=vs[i]; var r=v.getBoundingClientRect();
       // The broken player video is full-HEIGHT but half-WIDTH; a short home-screen hero preview is
       // not full-height. Target the tall video so we fix the player and leave previews alone.
-      var want = (r.bottom-r.top) >= window.innerHeight*0.8 && (r.right-r.left) >= 300;
-      if (want && v.getAttribute('data-force-fs')!=='1'){
-        v.setAttribute('data-force-fs','1');
-        // position:fixed is captured by any ancestor with a transform, so strip transforms up the
-        // chain. Then fixed anchors the video to the viewport (left:0) instead of the 50% mark.
+      var want = (r.bottom-r.top) >= window.innerHeight*0.6 && (r.right-r.left) >= 300;
+      if (want){
+        if (v.getAttribute('data-force-fs')!=='1') v.setAttribute('data-force-fs','1');
+        // Strip ancestor transforms every tick (React may re-apply) so position:fixed on the video
+        // anchors to the viewport (left:0) instead of being captured at the shifted 50% mark.
         for (var a=v.parentNode; a && a.nodeType===1 && a!==document.body; a=a.parentNode){
           a.style.webkitTransform='none'; a.style.transform='none';
         }
-        void v.offsetHeight;
       }
-      else if (!want && v.getAttribute('data-force-fs')==='1'){ v.removeAttribute('data-force-fs'); }
+      else if (v.getAttribute('data-force-fs')==='1'){ v.removeAttribute('data-force-fs'); }
     }
   }
   // The player's seek control bar never surfaces on this old engine, so Left/Right can't rewind.
@@ -109,14 +108,16 @@ video[data-force-fs="1"]{position:fixed!important;left:0!important;top:0!importa
   // the app can't fight it. Browse screens have no data-force-fs video, so arrows still navigate.
   var keyLog='';
   document.addEventListener('keydown', function(e){
-    var k=e.keyCode||e.which;
-    var fv=null, vs=document.getElementsByTagName('video');
-    for (var i=0;i<vs.length;i++){ if (vs[i].getAttribute('data-force-fs')==='1'){ fv=vs[i]; break; } }
-    if (fv && fv.duration){
-      if (k===39){ fv.currentTime=Math.min(fv.duration, fv.currentTime+10); e.preventDefault(); e.stopPropagation(); keyLog='seek +10 -> '+Math.round(fv.currentTime); return; }
-      if (k===37){ fv.currentTime=Math.max(0, fv.currentTime-10); e.preventDefault(); e.stopPropagation(); keyLog='seek -10 -> '+Math.round(fv.currentTime); return; }
-    }
-    keyLog='key '+k;
+    try {
+      var k=e.keyCode||e.which;
+      if (k!==37 && k!==39) return;  // OK(13) and every other key: do nothing, never interfere
+      var fv=null, vs=document.getElementsByTagName('video');
+      for (var i=0;i<vs.length;i++){ if (vs[i].getAttribute('data-force-fs')==='1'){ fv=vs[i]; break; } }
+      if (!fv || !fv.duration) return;
+      fv.currentTime = k===39 ? Math.min(fv.duration, fv.currentTime+10) : Math.max(0, fv.currentTime-10);
+      keyLog='seek '+(k===39?'+10':'-10')+' -> '+Math.round(fv.currentTime);
+      e.preventDefault();
+    } catch(_){}
   }, true);
   var tries = 0, t = setInterval(function(){
     tries++;
