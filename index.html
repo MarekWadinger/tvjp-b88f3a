@@ -80,13 +80,18 @@
   document.body.appendChild(s);
   // Keep the overlay visible even after mount, so a post-splash stall shows its error. The DOM-depth
   // tick tells live from frozen: it keeps climbing while the app builds content, flat = stuck.
+  // The player sizes the <video> once, too early, and only a later reflow corrects it (confirmed:
+  // it jumps to full size on exit). Fire a resize event when the video is undersized to force that
+  // recalc. Old engine may lack the Event constructor, so build the event defensively.
+  function fireResize(){ var e; try{ e=new Event('resize'); }catch(x){ try{ e=document.createEvent('Event'); e.initEvent('resize',true,false); }catch(y){ return; } } window.dispatchEvent(e); }
   var tries = 0, t = setInterval(function(){
     tries++;
     var v = document.getElementsByTagName('video')[0];
     if (v){ var r = v.getBoundingClientRect();
-      note('video ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' @' + Math.round(r.left) + ',' + Math.round(r.top) + ' win ' + window.innerWidth + 'x' + window.innerHeight); }
+      note('video ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' @' + Math.round(r.left) + ',' + Math.round(r.top) + ' win ' + window.innerWidth + 'x' + window.innerHeight);
+      if (r.width > 0 && r.width < window.innerWidth * 0.75) fireResize(); }
     else { var n = document.getElementById('root').getElementsByTagName('*').length; if (tries % 3 === 0) note('t+' + tries + 's nodes=' + n); }
-    if (tries > 90) clearInterval(t);
+    if (tries > 300) clearInterval(t);
   }, 1000);
 }());
 </script></body></html>
