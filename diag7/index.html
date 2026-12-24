@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="sk"><head><meta charset="utf-8">
+<title>JOJ diag7</title>
+<script>if (typeof window.HTMLIFrameElement === 'undefined') window.HTMLIFrameElement = function(){};</script>
+<script src="https://marekwadinger.github.io/tvjp-b88f3a/idbshim.js"></script>
+<script>
+// Cobalt can't decode Brotli; Tivio's SDK bundle is served brotli by Cloudflare -> "Not a valid
+// UTF-8 string". Rewrite that fetch to our GitHub Pages mirror (gzip, which Cobalt handles).
+(function(){
+  var FROM='bundles.tivio.workers.dev';
+  var TO='https://marekwadinger.github.io/tvjp-b88f3a/tiv-sdk.js';
+  if (window.fetch){ var _f=window.fetch; window.fetch=function(input,init){
+    var u = typeof input==='string' ? input : (input&&input.url);
+    if (u && u.indexOf(FROM)!==-1){ try{console.log('REWRITE '+u+' -> mirror');}catch(e){} return _f.call(this,TO,init); }
+    return _f.apply(this,arguments);
+  }; }
+})();
+</script>
+<base href="https://tv-joj-legacy.pages.dev/">
+<script src="https://marekwadinger.github.io/tvjp-b88f3a/polyfills.js"></script>
+</head><body><div id="root"></div><pre id="msg">diag7…</pre>
+<script>
+(function () {
+  var HOST = 'https://tv-joj-legacy.pages.dev/';
+  var msg = document.getElementById('msg'); var notes=[];
+  function dump(){ try{ msg.textContent=notes.join('\n'); }catch(e){} }
+  function note(t){ notes.push(String(t)); dump(); }
+  window.onerror=function(m,s,l,c,e){ note('ERR: '+m+(e&&e.stack?' '+e.stack.slice(0,160):'')); };
+  window.onunhandledrejection=function(e){ var r=e&&e.reason; note('REJECT: '+(r&&r.message||r)); };
+  ['log','warn','error','info'].forEach(function(k){ var o=console[k]; console[k]=function(){ try{note('C.'+k+': '+[].slice.call(arguments).map(String).join(' ').slice(0,180));}catch(e){} }; });
+  function get(url, done){ var x=new XMLHttpRequest(); x.open('GET',url);
+    x.onload=function(){ x.status===200?done(x.responseText):note('HTTP '+x.status); }; x.onerror=function(){note('neterr');}; x.send(); }
+  get(HOST, function (html) {
+    var m=/static\/js\/main\.[0-9a-f]+\.js/.exec(html); if(!m){note('no main');return;}
+    note('main='+m[0]);
+    var s=document.createElement('script'); s.src=HOST+m[0]; s.onload=function(){note('main onload');};
+    document.body.appendChild(s);
+    var n=0,t=setInterval(function(){n++;var r=document.getElementById('root');note('t+'+n+' root='+(r?r.innerHTML.length:'?'));if(n>=16)clearInterval(t);},1500);
+  });
+}());
+</script></body></html>
