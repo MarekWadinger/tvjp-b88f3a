@@ -5,6 +5,31 @@
      react-dom 18's `node instanceof HTMLIFrameElement` throws, blocking every render.
      A dummy constructor makes that check return false so React 18 mounts. Must run first. -->
 <script>if (typeof window.HTMLIFrameElement === 'undefined') window.HTMLIFrameElement = function(){};</script>
+<!-- Cobalt has no IndexedDB globals; Tivio's bundleLoader needs all 12 present to take its
+     working "resolver" path instead of a broken cloud-function fallback (HTTP 500). -->
+<script src="https://marekwadinger.github.io/tvjp-b88f3a/idbshim.js"></script>
+<!-- Cobalt's fetch().text() throws "Not a valid UTF-8 string" on Tivio's SDK bundle. Rewrite that
+     fetch to our gzip mirror and serve it via XHR (which Cobalt decodes). SDK uses .status/.text(). -->
+<script>
+(function(){
+  var FROM='bundles.tivio.workers.dev';
+  var TO='https://marekwadinger.github.io/tvjp-b88f3a/tiv-sdk.js';
+  if (window.fetch){ var _f=window.fetch; window.fetch=function(input,init){
+    var u = typeof input==='string' ? input : (input&&input.url);
+    if (u && u.indexOf(FROM)!==-1){
+      return new Promise(function(resolve,reject){
+        var x=new XMLHttpRequest(); x.open('GET',TO);
+        x.onload=function(){ resolve({ status:x.status, ok:x.status>=200&&x.status<400,
+          text:function(){return Promise.resolve(x.responseText);},
+          json:function(){return Promise.resolve(JSON.parse(x.responseText));} }); };
+        x.onerror=function(){ reject(new Error('xhr mirror failed')); };
+        x.send();
+      });
+    }
+    return _f.apply(this,arguments);
+  }; }
+})();
+</script>
 <!-- Relative URLs (JOJ's own assets/XHR) resolve to JOJ's host, not our subpath repo. -->
 <base href="https://tv-joj-legacy.pages.dev/">
 <!-- Shims: AbortController + any missing ES/URL features (feature-detected, no-ops when present). -->
