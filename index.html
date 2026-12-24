@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JOJ play</title>
+<!-- Shims first: fills AbortController (absent on the TV tile's Cobalt engine) + any missing ES/URL
+     features via core-js (feature-detected, no-ops when already present). Must run before JOJ's code. -->
+<script src="./polyfills.js"></script>
+<style>html,body{margin:0;height:100%;background:#060520;color:#fff;font-family:sans-serif}
+#msg{position:fixed;left:5%;bottom:5%;font-size:22px;white-space:pre-wrap}</style>
+</head><body><div id="root"></div><div id="msg">JOJ play…</div>
+<script>
+// Loads JOJ Play's OWN TV bundle live from JOJ's host (reference, not a copy) and runs it on the TV.
+// No transpile: the Cobalt tile engine (V8 6.5 / Chrome 65-class) parses JOJ's ES2015 natively.
+(function () {
+  var HOST = 'https://tv-joj-legacy.pages.dev/';
+  var msg = document.getElementById('msg');
+  function say(t){ if(msg) msg.textContent = t; }
+  window.onerror = function (m, s, l) { if (msg && msg.parentNode) say(m + '\n' + s + ':' + l); };
+
+  // TV remote sends arrow/OK/Back with empty event.code on some engines; map from keyCode.
+  var CODES = { 13:'Enter',37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',8:'Backspace',27:'Backspace',461:'Backspace',10009:'Backspace' };
+  function fix(e){ var c=CODES[e.keyCode]; if(!c||(e.code&&e.code!=='Unidentified'))return;
+    try{Object.defineProperty(e,'code',{value:c});Object.defineProperty(e,'key',{value:c});}catch(x){} }
+  window.addEventListener('keydown', fix, true); window.addEventListener('keyup', fix, true);
+
+  function get(url, done){ var x=new XMLHttpRequest(); x.open('GET',url);
+    x.onload=function(){ x.status===200?done(x.responseText):say('HTTP '+x.status+' '+url); };
+    x.onerror=function(){ say('Network error: '+url); }; x.send(); }
+
+  get(HOST, function (html) {
+    var m = /static\/js\/main\.[0-9a-f]+\.js/.exec(html);
+    if (!m) { say('JOJ changed its TV page: no main script found'); return; }
+    get(HOST + m[0], function (js) {
+      // Point webpack's publicPath at JOJ's host so its images/logos load from there, not from us.
+      js = js.replace(/([a-z])\.p="\.\/"/g, '$1.p="' + HOST + '"');
+      history.replaceState(null, '', '/');
+      var s = document.createElement('script');
+      s.text = js + '\n//# sourceURL=joj-main.js';
+      document.body.appendChild(s);
+      setTimeout(function(){ if(msg&&msg.parentNode&&document.getElementById('root').childNodes.length) msg.parentNode.removeChild(msg); }, 3000);
+    });
+  });
+}());
+</script></body></html>
