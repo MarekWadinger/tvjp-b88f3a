@@ -41,8 +41,11 @@
 <script>
 (function () {
   var msg = document.getElementById('msg');
-  function say(t){ if(msg) msg.textContent = t; }
-  window.onerror = function (m, s, l) { if (msg && msg.parentNode) say(m + '\n' + s + ':' + l); };
+  var log = [];
+  function note(t){ log.push(t); if(msg) msg.textContent = log.slice(-8).join('\n'); }
+  // Show silent failures too: a runtime error or a rejected Promise would otherwise leave a blank wait.
+  window.onerror = function (m, s, l) { note('ERR: ' + m + ' @' + (s||'') + ':' + (l||'')); };
+  window.onunhandledrejection = function (e) { var r = e && e.reason; note('REJECT: ' + ((r&&r.message)||r)); };
 
   // TV remote sends arrow/OK/Back with empty event.code on some engines; map from keyCode.
   var CODES = { 13:'Enter',37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',8:'Backspace',27:'Backspace',461:'Backspace',10009:'Backspace' };
@@ -50,16 +53,19 @@
     try{Object.defineProperty(e,'code',{value:c});Object.defineProperty(e,'key',{value:c});}catch(x){} }
   window.addEventListener('keydown', fix, true); window.addEventListener('keyup', fix, true);
 
+  note('loading main.es5.js…');
   // ponytail: bundle hash pinned (aca5ea60). Re-transpile if JOJ ships a new build.
   // Load our ES5-transpiled copy of JOJ's main bundle; <base> sends its relative asset/XHR to JOJ.
   var s = document.createElement('script');
   s.src = 'https://marekwadinger.github.io/tvjp-b88f3a/main.es5.js';
-  s.onerror = function(){ say('Failed to load main.es5.js'); };
+  s.onload = function(){ note('main.es5 loaded; waiting mount…'); };
+  s.onerror = function(){ note('FAILED to load main.es5.js'); };
   document.body.appendChild(s);
   var tries = 0, t = setInterval(function(){
     tries++;
-    if (document.getElementById('root').childNodes.length){ if(msg&&msg.parentNode) msg.parentNode.removeChild(msg); clearInterval(t); }
-    else if (tries > 25) clearInterval(t);
+    var n = document.getElementById('root').childNodes.length;
+    if (n){ if(msg&&msg.parentNode) msg.parentNode.removeChild(msg); clearInterval(t); }
+    else { if (tries % 3 === 0) note('t+' + tries + 's root=0'); if (tries > 40) { note('gave up at t+'+tries+'s (no mount, no error)'); clearInterval(t); } }
   }, 1000);
 }());
 </script></body></html>
