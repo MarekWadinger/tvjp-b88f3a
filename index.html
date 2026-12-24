@@ -46,13 +46,16 @@
 })(window.Element);
 </script>
 <style>html,body{margin:0;height:100%;background:#060520;color:#fff;font-family:sans-serif}
-#msg{position:fixed;left:5%;bottom:5%;font-size:22px;white-space:pre-wrap}</style>
+#msg{position:fixed;left:0;top:0;right:0;font-size:14px;white-space:pre-wrap;pointer-events:none;color:#9f9}</style>
 </head><body><div id="root"></div><div id="msg">JOJ play…</div>
 <script>
 (function () {
   var msg = document.getElementById('msg');
   var log = [];
-  function note(t){ log.push(t); if(msg) msg.textContent = log.slice(-8).join('\n'); }
+  var vp = 'VP ' + window.innerWidth + 'x' + window.innerHeight +
+           ' scr ' + (window.screen ? screen.width + 'x' + screen.height : '?') +
+           ' dpr ' + (window.devicePixelRatio || 1);
+  function note(t){ log.push(t); if(msg) msg.textContent = vp + ' | ' + log.slice(-2).join(' | '); }
   // Show silent failures too: a runtime error or a rejected Promise would otherwise leave a blank wait.
   window.onerror = function (m, s, l) { note('ERR: ' + m + ' @' + (s||'') + ':' + (l||'')); };
   window.onunhandledrejection = function (e) { var r = e && e.reason; note('REJECT: ' + ((r&&r.message)||r)); };
@@ -65,7 +68,7 @@
 
   // Capture the SDK/app console so a post-mount failure (missing DOM method, rejected fetch) is
   // visible instead of a frozen splash. Overlay sits above the app (high z-index).
-  if (msg){ msg.style.zIndex='2147483647'; msg.style.background='rgba(0,0,0,0.65)'; msg.style.padding='6px'; msg.style.maxWidth='60%'; msg.style.fontSize='16px'; }
+  if (msg){ msg.style.zIndex='2147483647'; msg.style.background='rgba(0,0,0,0.5)'; msg.style.pointerEvents='none'; }
   ['log','warn','error','info'].forEach(function(k){ var o=console[k]; console[k]=function(){ try{ note('C.'+k[0]+': '+[].slice.call(arguments).map(String).join(' ').slice(0,140)); }catch(e){} if(o) try{o.apply(console,arguments);}catch(e){} }; });
   note('loading main.es5.js…');
   // ponytail: bundle hash pinned (aca5ea60). Re-transpile if JOJ ships a new build.
