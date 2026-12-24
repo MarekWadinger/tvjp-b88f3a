@@ -50,7 +50,10 @@
    ignores transform on the video punch-through plane, pinning it to the right half. Force the box
    directly (transform:none is essential, or clearing left:50% would shove it off the left edge). */
 video[data-force-fs="1"]{position:fixed!important;left:0!important;top:0!important;right:auto!important;bottom:auto!important;width:100%!important;height:100%!important;min-width:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;-webkit-transform:none!important;transform:none!important;z-index:2147483647!important;object-fit:contain!important}
-#msg{position:fixed;left:0;top:0;right:0;font-size:14px;white-space:pre-wrap;pointer-events:none;color:#9f9}</style>
+#msg{position:fixed;left:0;top:0;right:0;font-size:14px;white-space:pre-wrap;pointer-events:none;color:#9f9}
+/* Browse UI is slow on this 2018 SoC: transitions/animations/filters re-rasterize every keypress.
+   Kill them (keep box-shadow so the focus ring stays visible). */
+*,*:before,*:after{-webkit-transition:none!important;transition:none!important;-webkit-animation:none!important;animation:none!important;-webkit-filter:none!important;filter:none!important;backdrop-filter:none!important}</style>
 </head><body><div id="root"></div><div id="msg">JOJ play…</div>
 <script>
 (function () {
