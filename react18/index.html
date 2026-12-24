@@ -1,0 +1,20 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>r18</title></head>
+<body><div id="root"></div><pre id="msg">r18…</pre>
+<script>
+var msg=document.getElementById('msg'), notes=[];
+function note(t){notes.push(String(t));try{msg.textContent=notes.join('\n');}catch(e){}}
+window.onerror=function(m,s,l,c,e){note('ERR '+m+(e&&e.stack?' '+e.stack.slice(0,150):''));};
+function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;s.onerror=function(){note('loadfail '+src);};document.head.appendChild(s);}
+load('https://unpkg.com/react@18.2.0/umd/react.production.min.js', function(){
+ load('https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js', function(){
+  note('React='+typeof React+' ReactDOM='+typeof ReactDOM+' createRoot='+(ReactDOM&&typeof ReactDOM.createRoot));
+  try{
+   var root=ReactDOM.createRoot(document.getElementById('root'));
+   root.render(React.createElement('div',{style:{color:'#0f0',fontSize:'40px'}},'HELLO REACT18'));
+   note('render() called');
+  }catch(e){note('render threw '+e);}
+  var n=0,t=setInterval(function(){n++;var r=document.getElementById('root');note('t+'+n+' root='+(r?r.innerHTML.length:'?'));if(n>=8)clearInterval(t);},1200);
+ });
+});
+</script></body></html>
