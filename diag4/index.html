@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="sk"><head><meta charset="utf-8">
+<title>JOJ diag4</title>
+<base href="https://tv-joj-legacy.pages.dev/">
+<script src="https://marekwadinger.github.io/tvjp-b88f3a/polyfills.js"></script>
+<script>
+// React 18's scheduler prefers MessageChannel; on Cobalt its port messages never deliver,
+// so renders are scheduled but never flushed. Hiding it forces React's setTimeout fallback.
+try { window.MessageChannel = undefined; } catch (e) {}
+</script>
+</head><body><div id="root"></div><pre id="msg">diag4…</pre>
+<script>
+(function () {
+  var HOST = 'https://tv-joj-legacy.pages.dev/';
+  var msg = document.getElementById('msg');
+  var notes = [];
+  function dump(){ try{ msg.textContent = notes.join('\n'); }catch(e){} }
+  function note(t){ notes.push(String(t)); dump(); }
+  window.onerror = function (m, s, l, c, err) { note('ONERROR: '+m+' @'+s+':'+l+(err&&err.stack?('\nSTK '+err.stack.slice(0,250)):'')); };
+
+  function get(url, done){ var x=new XMLHttpRequest(); x.open('GET',url);
+    x.onload=function(){ x.status===200?done(x.responseText):note('HTTP '+x.status+' '+url); };
+    x.onerror=function(){ note('neterr '+url); }; x.send(); }
+
+  get(HOST, function (html) {
+    var m = /static\/js\/main\.[0-9a-f]+\.js/.exec(html);
+    if (!m) { note('no main script'); return; }
+    note('main='+m[0]+' MC='+(typeof MessageChannel));
+    var s = document.createElement('script');
+    s.src = HOST + m[0];
+    s.onload = function(){ note('onload'); };
+    document.body.appendChild(s);
+    var n=0; var t=setInterval(function(){ n++;
+      var r=document.getElementById('root');
+      note('t+'+n+' root='+(r?r.innerHTML.length:'gone'));
+      if(n>=12) clearInterval(t);
+    }, 1500);
+  });
+}());
+</script></body></html>
