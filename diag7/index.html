@@ -11,7 +11,19 @@
   var TO='https://marekwadinger.github.io/tvjp-b88f3a/tiv-sdk.js';
   if (window.fetch){ var _f=window.fetch; window.fetch=function(input,init){
     var u = typeof input==='string' ? input : (input&&input.url);
-    if (u && u.indexOf(FROM)!==-1){ try{console.log('REWRITE '+u+' -> mirror');}catch(e){} return _f.call(this,TO,init); }
+    if (u && u.indexOf(FROM)!==-1){
+      // Cobalt's fetch().text() throws "Not a valid UTF-8 string" on this bundle; its XHR works.
+      // Serve the mirror via XHR and hand back a minimal Response (SDK only uses .status/.text()).
+      try{console.log('REWRITE+XHR '+u);}catch(e){}
+      return new Promise(function(resolve,reject){
+        var x=new XMLHttpRequest(); x.open('GET',TO);
+        x.onload=function(){ resolve({ status:x.status, ok:x.status>=200&&x.status<400,
+          text:function(){return Promise.resolve(x.responseText);},
+          json:function(){return Promise.resolve(JSON.parse(x.responseText));} }); };
+        x.onerror=function(){ reject(new Error('xhr mirror failed')); };
+        x.send();
+      });
+    }
     return _f.apply(this,arguments);
   }; }
 })();
