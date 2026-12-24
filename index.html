@@ -46,10 +46,14 @@
 })(window.Element);
 </script>
 <style>html,body{margin:0;height:100%;background:#060520;color:#fff;font-family:sans-serif}
-/* The player centers its <video> with left:50%+transform:translateX(-50%), but this old engine
-   ignores transform on the video punch-through plane, pinning it to the right half. position:fixed
-   + stripping ancestor transforms (so fixed isn't captured) anchors it full-screen at left:0. */
-video[data-force-fs="1"]{position:fixed!important;left:0!important;top:0!important;right:auto!important;bottom:auto!important;width:100%!important;height:100%!important;min-width:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;-webkit-transform:none!important;transform:none!important;object-fit:contain!important}
+/* The whole player container (video AND its control-bar sibling) sits at left:50%+translateX(-50%);
+   this old engine ignores the translateX, pinning it to the right half. JS tags the shifted container
+   and this rule shoves it back to left:0 — video and controls ride together, stacking preserved.
+   NOT position:fixed on the video (that rips it from the container and buries the control bar). */
+[data-fix-shift="1"]{left:0!important;right:auto!important;margin-left:0!important;-webkit-transform:none!important;transform:none!important}
+#__hud{position:fixed;left:60px;right:60px;bottom:42px;padding:12px 18px;background:rgba(0,0,0,.78);color:#fff;font:22px sans-serif;z-index:2147483000;pointer-events:none;display:none}
+#__hud_bar{width:100%;height:8px;background:rgba(255,255,255,.28);margin-top:8px}
+#__hud_fill{height:100%;width:0;background:#ff2e63}
 #msg{position:fixed;left:0;top:0;right:0;font-size:14px;white-space:pre-wrap;pointer-events:none;color:#9f9}</style>
 </head><body><div id="root"></div><div id="msg">JOJ play…</div>
 <script>
@@ -84,44 +88,66 @@ video[data-force-fs="1"]{position:fixed!important;left:0!important;top:0!importa
   document.body.appendChild(s);
   // Keep the overlay visible even after mount, so a post-splash stall shows its error. The DOM-depth
   // tick tells live from frozen: it keeps climbing while the app builds content, flat = stuck.
-  // Mark the active fullscreen player video (unmuted; home previews are muted) so the CSS above
-  // forces its box full-screen. Use a data-* attribute, not className — React overwrites className.
-  function syncVideos(){
-    var vs = document.getElementsByTagName('video');
-    for (var i=0;i<vs.length;i++){ var v=vs[i]; var r=v.getBoundingClientRect();
-      // The broken player video is full-HEIGHT but half-WIDTH; a short home-screen hero preview is
-      // not full-height. Target the tall video so we fix the player and leave previews alone.
-      var want = (r.bottom-r.top) >= window.innerHeight*0.6 && (r.right-r.left) >= 300;
-      if (want){
-        if (v.getAttribute('data-force-fs')!=='1') v.setAttribute('data-force-fs','1');
-        // Strip ancestor transforms every tick (React may re-apply) so position:fixed on the video
-        // anchors to the viewport (left:0) instead of being captured at the shifted 50% mark.
-        for (var a=v.parentNode; a && a.nodeType===1 && a!==document.body; a=a.parentNode){
-          a.style.webkitTransform='none'; a.style.transform='none';
-        }
+  // Is this <video> the real player (not a muted home-screen preview)? Unmuted, or large on screen.
+  function isPlayerVideo(v){
+    var vw=window.innerWidth||1280, vh=window.innerHeight||720, r=v.getBoundingClientRect();
+    if (!v.muted && (r.right-r.left>0 || v.readyState>=1)) return true;
+    return (r.right-r.left)>=vw*0.6 && (r.bottom-r.top)>=vh*0.45;
+  }
+  // Move the shifted player CONTAINER back to left:0 (video + control bar together). Tag the OUTERMOST
+  // ancestor whose left is ~half the viewport while its parent is ~0 — that is the box with the ignored
+  // translateX. Never untag on left==0 (would oscillate); untag only when it no longer holds a video.
+  var keyLog='';
+  function fixShiftedPlayer(){
+    var vw=window.innerWidth||1280;
+    var marked=document.querySelectorAll('[data-fix-shift="1"]');
+    for (var m=0;m<marked.length;m++){ if (marked[m].getElementsByTagName('video').length===0) marked[m].removeAttribute('data-fix-shift'); }
+    var vs=document.getElementsByTagName('video');
+    for (var i=0;i<vs.length;i++){ var v=vs[i];
+      if (!isPlayerVideo(v)) continue;
+      if (v.getBoundingClientRect().left < vw*0.2) continue; // already aligned
+      var el=v, target=null;
+      while (el && el.nodeType===1 && el!==document.body && el!==document.documentElement){
+        if (el.getAttribute('data-fix-shift')==='1'){ target=null; break; }
+        var er=el.getBoundingClientRect(), p=el.parentNode, pl=(p&&p.nodeType===1)?p.getBoundingClientRect().left:0;
+        if (er.left>=vw*0.2 && er.left<=vw*0.8 && pl<60) target=el; // keep climbing: want the outermost
+        el=p;
       }
-      else if (v.getAttribute('data-force-fs')==='1'){ v.removeAttribute('data-force-fs'); }
+      if (target){ var ol=Math.round(target.getBoundingClientRect().left);
+        target.setAttribute('data-fix-shift','1'); void target.offsetHeight;
+        var nl=Math.round(target.getBoundingClientRect().left);
+        if (nl>30){ target.style.setProperty('margin-left','-'+nl+'px','important'); void target.offsetHeight; nl=Math.round(target.getBoundingClientRect().left); }
+        keyLog='FIX '+ol+'->'+nl;
+      }
     }
   }
-  // The player's seek control bar never surfaces on this old engine, so Left/Right can't rewind.
-  // When a fullscreen video is playing, seek the <video> directly (±10s) and swallow the key so
-  // the app can't fight it. Browse screens have no data-force-fs video, so arrows still navigate.
-  var keyLog='';
+  // Direct Left/Right seek as the reliable fallback (the app's own control-bar focus is dead on this
+  // engine). Returns instantly for every other key so OK/Up/Down/Back always reach the app untouched.
+  var hud,hudT,hudF,hudTimer;
+  function fmt(s){ if(!isFinite(s)||s<0)s=0; s=Math.floor(s); var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60; function p(n){return n<10?'0'+n:''+n;} return (h>0?h+':'+p(m):''+m)+':'+p(x); }
+  function showHud(d,cur,dur){ if(!hud){ hud=document.createElement('div'); hud.id='__hud'; hudT=document.createElement('div'); var b=document.createElement('div'); b.id='__hud_bar'; hudF=document.createElement('div'); hudF.id='__hud_fill'; b.appendChild(hudF); hud.appendChild(hudT); hud.appendChild(b); (document.body||document.documentElement).appendChild(hud); }
+    hudT.textContent=(d>0?'+':'')+d+'s   '+fmt(cur)+' / '+fmt(dur);
+    hudF.style.width=((isFinite(dur)&&dur>0)?Math.min(100,Math.max(0,cur/dur*100)):0).toFixed(1)+'%';
+    hud.style.display='block'; if(hudTimer)clearTimeout(hudTimer); hudTimer=setTimeout(function(){hud.style.display='none';},2500); }
   document.addEventListener('keydown', function(e){
     try {
       var k=e.keyCode||e.which;
-      if (k!==37 && k!==39) return;  // OK(13) and every other key: do nothing, never interfere
+      if (k!==37 && k!==39) return;  // OK(13)/Up/Down/Back: do nothing, never interfere
       var fv=null, vs=document.getElementsByTagName('video');
-      for (var i=0;i<vs.length;i++){ if (vs[i].getAttribute('data-force-fs')==='1'){ fv=vs[i]; break; } }
-      if (!fv || !fv.duration) return;
-      fv.currentTime = k===39 ? Math.min(fv.duration, fv.currentTime+10) : Math.max(0, fv.currentTime-10);
-      keyLog='seek '+(k===39?'+10':'-10')+' -> '+Math.round(fv.currentTime);
-      e.preventDefault();
+      for (var i=0;i<vs.length;i++){ if (isPlayerVideo(vs[i])){ fv=vs[i]; break; } }
+      if (!fv || !isFinite(fv.duration) || fv.duration<=0) return;
+      var d=k===39?10:-10, n=Math.min(fv.duration, Math.max(0, fv.currentTime+d));
+      fv.currentTime=n; showHud(d,n,fv.duration);
+      e.preventDefault(); e.stopPropagation();
     } catch(_){}
   }, true);
+  // Media events don't bubble, so capture. Catches fresh playbacks the 500ms poll might miss.
+  document.addEventListener('play', fixShiftedPlayer, true);
+  document.addEventListener('loadedmetadata', fixShiftedPlayer, true);
+  document.addEventListener('canplay', fixShiftedPlayer, true);
   var tries = 0, t = setInterval(function(){
     tries++;
-    syncVideos();
+    fixShiftedPlayer();
     var v = document.getElementsByTagName('video')[0];
     if (v){ var r = v.getBoundingClientRect();
       note('video ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' @' + Math.round(r.left) + ',' + Math.round(r.top) + ' t=' + Math.round(v.currentTime) + '/' + Math.round(v.duration||0) + '\n' + (keyLog||'(press arrow to seek)')); }
