@@ -49,7 +49,7 @@
 /* The player centers its <video> with left:50%+transform:translateX(-50%), but this old engine
    ignores transform on the video punch-through plane, pinning it to the right half. Force the box
    directly (transform:none is essential, or clearing left:50% would shove it off the left edge). */
-video[data-force-fs="1"]{left:0!important;top:0!important;right:auto!important;bottom:auto!important;width:100%!important;height:100%!important;min-width:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;-webkit-transform:none!important;transform:none!important;object-fit:contain!important}
+video[data-force-fs="1"]{position:fixed!important;left:0!important;top:0!important;right:auto!important;bottom:auto!important;width:100%!important;height:100%!important;min-width:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;-webkit-transform:none!important;transform:none!important;z-index:2147483647!important;object-fit:contain!important}
 #msg{position:fixed;left:0;top:0;right:0;font-size:14px;white-space:pre-wrap;pointer-events:none;color:#9f9}</style>
 </head><body><div id="root"></div><div id="msg">JOJ play…</div>
 <script>
@@ -92,7 +92,15 @@ video[data-force-fs="1"]{left:0!important;top:0!important;right:auto!important;b
       // The broken player video is full-HEIGHT but half-WIDTH; a short home-screen hero preview is
       // not full-height. Target the tall video so we fix the player and leave previews alone.
       var want = (r.bottom-r.top) >= window.innerHeight*0.8 && (r.right-r.left) >= 300;
-      if (want && v.getAttribute('data-force-fs')!=='1'){ v.setAttribute('data-force-fs','1'); void v.offsetHeight; }
+      if (want && v.getAttribute('data-force-fs')!=='1'){
+        v.setAttribute('data-force-fs','1');
+        // position:fixed is captured by any ancestor with a transform, so strip transforms up the
+        // chain. Then fixed anchors the video to the viewport (left:0) instead of the 50% mark.
+        for (var a=v.parentNode; a && a.nodeType===1 && a!==document.body; a=a.parentNode){
+          a.style.webkitTransform='none'; a.style.transform='none';
+        }
+        void v.offsetHeight;
+      }
       else if (!want && v.getAttribute('data-force-fs')==='1'){ v.removeAttribute('data-force-fs'); }
     }
   }
