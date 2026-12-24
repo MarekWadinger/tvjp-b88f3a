@@ -5,6 +5,9 @@
      the launcher webview. JOJ's bundle is ES2017, so we serve Babel-transpiled ES5 copies. -->
 <!-- Cobalt has no iframes; react-dom 18's `node instanceof HTMLIFrameElement` throws without this. -->
 <script>if (typeof window.HTMLIFrameElement === 'undefined') window.HTMLIFrameElement = function(){};</script>
+<!-- Tivio's SDK uses MobX, which demands the ES6 Proxy global this engine lacks ("[MobX] Proxy not
+     available"). Google's partial Proxy polyfill satisfies MobX's capability check. Must run first. -->
+<script src="https://marekwadinger.github.io/tvjp-b88f3a/proxy-polyfill.js"></script>
 <!-- async/await was downlevelled to regenerator; define the runtime global before any bundle. -->
 <script src="https://marekwadinger.github.io/tvjp-b88f3a/regenerator.js"></script>
 <!-- Cobalt lacks IndexedDB globals; Tivio's bundleLoader needs all 12 to take its working path. -->
