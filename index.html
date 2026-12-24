@@ -1,19 +1,20 @@
 <!doctype html>
 <html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>JOJ play</title>
-<!-- Cobalt (the TV's engine) has no iframes, so HTMLIFrameElement is undefined and
-     react-dom 18's `node instanceof HTMLIFrameElement` throws, blocking every render.
-     A dummy constructor makes that check return false so React 18 mounts. Must run first. -->
+<!-- The installed-tile Cobalt runtime is an ES5-level engine (no arrow functions), stricter than
+     the launcher webview. JOJ's bundle is ES2017, so we serve Babel-transpiled ES5 copies. -->
+<!-- Cobalt has no iframes; react-dom 18's `node instanceof HTMLIFrameElement` throws without this. -->
 <script>if (typeof window.HTMLIFrameElement === 'undefined') window.HTMLIFrameElement = function(){};</script>
-<!-- Cobalt has no IndexedDB globals; Tivio's bundleLoader needs all 12 present to take its
-     working "resolver" path instead of a broken cloud-function fallback (HTTP 500). -->
+<!-- async/await was downlevelled to regenerator; define the runtime global before any bundle. -->
+<script src="https://marekwadinger.github.io/tvjp-b88f3a/regenerator.js"></script>
+<!-- Cobalt lacks IndexedDB globals; Tivio's bundleLoader needs all 12 to take its working path. -->
 <script src="https://marekwadinger.github.io/tvjp-b88f3a/idbshim.js"></script>
-<!-- Cobalt's fetch().text() throws "Not a valid UTF-8 string" on Tivio's SDK bundle. Rewrite that
-     fetch to our gzip mirror and serve it via XHR (which Cobalt decodes). SDK uses .status/.text(). -->
+<!-- Tivio fetches its SDK from Cloudflare (brotli, ES2017). Serve our ES5 mirror via XHR instead
+     (Cobalt's fetch().text() throws "Not a valid UTF-8 string"; the ES2017 bundle won't parse). -->
 <script>
 (function(){
   var FROM='bundles.tivio.workers.dev';
-  var TO='https://marekwadinger.github.io/tvjp-b88f3a/tiv-sdk.js';
+  var TO='https://marekwadinger.github.io/tvjp-b88f3a/tiv-sdk.es5.js';
   if (window.fetch){ var _f=window.fetch; window.fetch=function(input,init){
     var u = typeof input==='string' ? input : (input&&input.url);
     if (u && u.indexOf(FROM)!==-1){
@@ -32,15 +33,13 @@
 </script>
 <!-- Relative URLs (JOJ's own assets/XHR) resolve to JOJ's host, not our subpath repo. -->
 <base href="https://tv-joj-legacy.pages.dev/">
-<!-- Shims: AbortController + any missing ES/URL features (feature-detected, no-ops when present). -->
+<!-- core-js + AbortController; ES5 source, parses on the tile engine. -->
 <script src="https://marekwadinger.github.io/tvjp-b88f3a/polyfills.js"></script>
 <style>html,body{margin:0;height:100%;background:#060520;color:#fff;font-family:sans-serif}
 #msg{position:fixed;left:5%;bottom:5%;font-size:22px;white-space:pre-wrap}</style>
 </head><body><div id="root"></div><div id="msg">JOJ play…</div>
 <script>
-// Runs JOJ Play's own TV bundle (its legacy Tizen build) live from JOJ's host on the TV.
 (function () {
-  var HOST = 'https://tv-joj-legacy.pages.dev/';
   var msg = document.getElementById('msg');
   function say(t){ if(msg) msg.textContent = t; }
   window.onerror = function (m, s, l) { if (msg && msg.parentNode) say(m + '\n' + s + ':' + l); };
@@ -51,23 +50,16 @@
     try{Object.defineProperty(e,'code',{value:c});Object.defineProperty(e,'key',{value:c});}catch(x){} }
   window.addEventListener('keydown', fix, true); window.addEventListener('keyup', fix, true);
 
-  function get(url, done){ var x=new XMLHttpRequest(); x.open('GET',url);
-    x.onload=function(){ x.status===200?done(x.responseText):say('HTTP '+x.status+' '+url); };
-    x.onerror=function(){ say('Network error: '+url); }; x.send(); }
-
-  get(HOST, function (html) {
-    var m = /static\/js\/main\.[0-9a-f]+\.js/.exec(html);
-    if (!m) { say('JOJ changed its TV page: no main script found'); return; }
-    // Load the bundle via a real .src <script> (executes reliably on Cobalt). <base> makes its
-    // relative asset/publicPath URLs resolve to JOJ's host.
-    var s = document.createElement('script');
-    s.src = HOST + m[0];
-    document.body.appendChild(s);
-    var tries = 0, t = setInterval(function(){
-      tries++;
-      if (document.getElementById('root').childNodes.length){ if(msg&&msg.parentNode) msg.parentNode.removeChild(msg); clearInterval(t); }
-      else if (tries > 20) clearInterval(t);
-    }, 1000);
-  });
+  // ponytail: bundle hash pinned (aca5ea60). Re-transpile if JOJ ships a new build.
+  // Load our ES5-transpiled copy of JOJ's main bundle; <base> sends its relative asset/XHR to JOJ.
+  var s = document.createElement('script');
+  s.src = 'https://marekwadinger.github.io/tvjp-b88f3a/main.es5.js';
+  s.onerror = function(){ say('Failed to load main.es5.js'); };
+  document.body.appendChild(s);
+  var tries = 0, t = setInterval(function(){
+    tries++;
+    if (document.getElementById('root').childNodes.length){ if(msg&&msg.parentNode) msg.parentNode.removeChild(msg); clearInterval(t); }
+    else if (tries > 25) clearInterval(t);
+  }, 1000);
 }());
 </script></body></html>
