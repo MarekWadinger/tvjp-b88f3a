@@ -160,6 +160,16 @@
         void target.offsetHeight; nr=target.getBoundingClientRect();
         keyLog='FIX ('+ol+','+ot+')->('+Math.round(nr.left)+','+Math.round(nr.top)+')';
       }
+      // One-time ancestor-chain dump: if centering is still off tomorrow, this single photo gives the
+      // real wrapper structure (class, position, left/top, transform) from the actual tile engine.
+      if (!window.__chain){ var out=[], e2=v, n=0;
+        while (e2 && e2.nodeType===1 && e2!==document.body && n<9){
+          var cs=window.getComputedStyle(e2), b=e2.getBoundingClientRect();
+          out.push(n+':'+e2.tagName+(e2.className?'.'+String(e2.className).replace(/\s+/g,'.').slice(0,14):'')+' '+cs.position[0]+' @'+Math.round(b.left)+','+Math.round(b.top)+(cs.transform&&cs.transform!=='none'?' T!':''));
+          e2=e2.parentNode; n++;
+        }
+        window.__chain=out.join('  ');
+      }
     }
   }
   // Direct Left/Right seek as the reliable fallback (the app's own control-bar focus is dead on this
@@ -191,7 +201,7 @@
     fixShiftedPlayer();
     var v = document.getElementsByTagName('video')[0];
     if (v){ var r = v.getBoundingClientRect();
-      note('video ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' @' + Math.round(r.left) + ',' + Math.round(r.top) + ' t=' + Math.round(v.currentTime) + '/' + Math.round(v.duration||0) + '\n' + (keyLog||'(press arrow to seek)')); }
+      note('video ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' @' + Math.round(r.left) + ',' + Math.round(r.top) + ' t=' + Math.round(v.currentTime) + '/' + Math.round(v.duration||0) + '\n' + (keyLog||'(press arrow to seek)') + '\n' + (window.__chain||'')); }
     else if (tries % 3 === 0) {
       // Poster probe: count images, estimate decoded RAM, oversized ratio, one sample URL.
       var imgs = document.getElementsByTagName('img'), loaded=0, oversz=0, px=0, sample='';
