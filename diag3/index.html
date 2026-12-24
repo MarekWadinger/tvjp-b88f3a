@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="sk"><head><meta charset="utf-8">
+<title>JOJ diag3</title>
+<base href="https://tv-joj-legacy.pages.dev/">
+<script src="https://marekwadinger.github.io/tvjp-b88f3a/polyfills.js"></script>
+</head><body><div id="root"></div><pre id="msg">diag3…</pre>
+<script>
+(function () {
+  var HOST = 'https://tv-joj-legacy.pages.dev/';
+  var msg = document.getElementById('msg');
+  var notes = [];
+  function dump(){ try{ msg.textContent = notes.join('\n'); }catch(e){} }
+  function note(t){ notes.push(String(t)); dump(); }
+  window.onerror = function (m, s, l, c, err) { note('ONERROR: '+m+' @'+s+':'+l+(err&&err.stack?('\nSTK '+err.stack.slice(0,250)):'')); };
+  // capture console
+  ['log','warn','error','info'].forEach(function(k){ var o=console[k]; console[k]=function(){ try{note('C.'+k+': '+[].slice.call(arguments).map(String).join(' ').slice(0,180));}catch(e){} try{o.apply(console,arguments);}catch(e){} }; });
+
+  function get(url, done){ var x=new XMLHttpRequest(); x.open('GET',url);
+    x.onload=function(){ x.status===200?done(x.responseText):note('HTTP '+x.status+' '+url); };
+    x.onerror=function(){ note('neterr '+url); }; x.send(); }
+
+  get(HOST, function (html) {
+    var m = /static\/js\/main\.[0-9a-f]+\.js/.exec(html);
+    if (!m) { note('no main script'); return; }
+    note('main='+m[0]);
+    var s = document.createElement('script');
+    s.src = HOST + m[0];
+    s.onload = function(){
+      note('onload. globals: webpackJsonp='+(typeof window.webpackJsonp)+' React='+(typeof window.React)+' regenerator='+(typeof window.regeneratorRuntime));
+      // JOJ may mount on DOMContentLoaded/load which already fired before injection — refire them.
+      try{ var e1=document.createEvent('Event'); e1.initEvent('DOMContentLoaded',true,true); document.dispatchEvent(e1); note('refired DOMContentLoaded'); }catch(e){ note('dcl err '+e.message); }
+      try{ var e2=document.createEvent('Event'); e2.initEvent('load',true,true); window.dispatchEvent(e2); note('refired load'); }catch(e){ note('load err '+e.message); }
+    };
+    s.onerror = function(){ note('bundle onerror'); };
+    document.body.appendChild(s);
+    var n=0; var t=setInterval(function(){ n++;
+      var r=document.getElementById('root');
+      note('t+'+n+' root='+(r?r.innerHTML.length:'gone')+' body='+document.body.innerHTML.length);
+      if(n>=12) clearInterval(t);
+    }, 1500);
+  });
+}());
+</script></body></html>
