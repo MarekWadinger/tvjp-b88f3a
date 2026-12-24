@@ -46,6 +46,10 @@
 })(window.Element);
 </script>
 <style>html,body{margin:0;height:100%;background:#060520;color:#fff;font-family:sans-serif}
+/* The player centers its <video> with left:50%+transform:translateX(-50%), but this old engine
+   ignores transform on the video punch-through plane, pinning it to the right half. Force the box
+   directly (transform:none is essential, or clearing left:50% would shove it off the left edge). */
+video[data-force-fs="1"]{position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;width:1280px!important;height:720px!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;-webkit-transform:none!important;transform:none!important;object-fit:contain!important}
 #msg{position:fixed;left:0;top:0;right:0;font-size:14px;white-space:pre-wrap;pointer-events:none;color:#9f9}</style>
 </head><body><div id="root"></div><div id="msg">JOJ play…</div>
 <script>
@@ -80,18 +84,24 @@
   document.body.appendChild(s);
   // Keep the overlay visible even after mount, so a post-splash stall shows its error. The DOM-depth
   // tick tells live from frozen: it keeps climbing while the app builds content, flat = stuck.
-  // The player sizes the <video> once, too early, and only a later reflow corrects it (confirmed:
-  // it jumps to full size on exit). Fire a resize event when the video is undersized to force that
-  // recalc. Old engine may lack the Event constructor, so build the event defensively.
-  function fireResize(){ var e; try{ e=new Event('resize'); }catch(x){ try{ e=document.createEvent('Event'); e.initEvent('resize',true,false); }catch(y){ return; } } window.dispatchEvent(e); }
+  // Mark the active fullscreen player video (unmuted; home previews are muted) so the CSS above
+  // forces its box full-screen. Use a data-* attribute, not className — React overwrites className.
+  function syncVideos(){
+    var vs = document.getElementsByTagName('video');
+    for (var i=0;i<vs.length;i++){ var v=vs[i]; var r=v.getBoundingClientRect();
+      var want = !v.muted && (r.width >= 400 || (r.right-r.left) === 0);
+      if (want && v.getAttribute('data-force-fs')!=='1'){ v.setAttribute('data-force-fs','1'); void v.offsetHeight; }
+      else if (!want && v.getAttribute('data-force-fs')==='1'){ v.removeAttribute('data-force-fs'); }
+    }
+  }
   var tries = 0, t = setInterval(function(){
     tries++;
+    syncVideos();
     var v = document.getElementsByTagName('video')[0];
     if (v){ var r = v.getBoundingClientRect();
-      note('video ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' @' + Math.round(r.left) + ',' + Math.round(r.top) + ' win ' + window.innerWidth + 'x' + window.innerHeight);
-      if (r.width > 0 && r.width < window.innerWidth * 0.75) fireResize(); }
+      note('video ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' @' + Math.round(r.left) + ',' + Math.round(r.top) + ' win ' + window.innerWidth + 'x' + window.innerHeight + ' muted=' + v.muted); }
     else { var n = document.getElementById('root').getElementsByTagName('*').length; if (tries % 3 === 0) note('t+' + tries + 's nodes=' + n); }
-    if (tries > 300) clearInterval(t);
-  }, 1000);
+    if (tries > 600) clearInterval(t);
+  }, 500);
 }());
 </script></body></html>
