@@ -15,6 +15,12 @@
 (function(){
   var FROM='bundles.tivio.workers.dev';
   var TO='https://marekwadinger.github.io/tvjp-b88f3a/tiv-sdk.es5.js';
+  // JOJ serves VAST ad-breaks from Adform/DoubleClick/programmatic SSPs (VAST_PROVIDERS=JOJ_ADFORM...).
+  // Answer those requests with an empty VAST ("no ads") so the player skips straight to content.
+  // Scoped to ad hosts ONLY — content/stream/API requests to JOJ/Tivio hosts are never touched.
+  var AD_HOSTS=['adform.net','adform.com','adform.','doubleclick.net','2mdn.net','googlesyndication.com','pubads.g.doubleclick','imasdk.googleapis.com','vasterix','spotx','adsafeprotected','moatads','teads.tv','smartadserver','aniview'];
+  var EMPTY_VAST='<?xml version="1.0" encoding="UTF-8"?><VAST version="3.0"></VAST>';
+  function isAd(u){ if(!u) return false; u=(''+u).toLowerCase(); for(var i=0;i<AD_HOSTS.length;i++){ if(u.indexOf(AD_HOSTS[i])!==-1) return true; } return false; }
   if (window.fetch){ var _f=window.fetch; window.fetch=function(input,init){
     var u = typeof input==='string' ? input : (input&&input.url);
     if (u && u.indexOf(FROM)!==-1){
@@ -27,8 +33,26 @@
         x.send();
       });
     }
+    if (isAd(u)) return Promise.resolve({ status:200, ok:true,
+      text:function(){return Promise.resolve(EMPTY_VAST);}, json:function(){return Promise.resolve({});} });
     return _f.apply(this,arguments);
   }; }
+  // VAST clients often use XHR. Flag ad URLs at open(), synthesize an empty-VAST 200 at send().
+  var XP=window.XMLHttpRequest&&XMLHttpRequest.prototype;
+  if (XP && XP.open && XP.send){
+    var _o=XP.open, _s=XP.send;
+    XP.open=function(m,u){ this.__ad=isAd(u); return _o.apply(this,arguments); };
+    XP.send=function(){ if(!this.__ad) return _s.apply(this,arguments); var self=this;
+      setTimeout(function(){ try{
+        try{Object.defineProperty(self,'readyState',{value:4,configurable:true});}catch(e){}
+        try{Object.defineProperty(self,'status',{value:200,configurable:true});}catch(e){}
+        try{Object.defineProperty(self,'responseText',{value:EMPTY_VAST,configurable:true});}catch(e){}
+        try{Object.defineProperty(self,'response',{value:EMPTY_VAST,configurable:true});}catch(e){}
+        if(self.onreadystatechange) self.onreadystatechange();
+        if(self.onload) self.onload();
+      }catch(e){} },0);
+    };
+  }
 })();
 </script>
 <!-- Relative URLs (JOJ's own assets/XHR) resolve to JOJ's host, not our subpath repo. -->
@@ -50,7 +74,7 @@
    this old engine ignores the translateX, pinning it to the right half. JS tags the shifted container
    and this rule shoves it back to left:0 — video and controls ride together, stacking preserved.
    NOT position:fixed on the video (that rips it from the container and buries the control bar). */
-[data-fix-shift="1"]{left:0!important;right:auto!important;margin-left:0!important;-webkit-transform:none!important;transform:none!important}
+[data-fix-shift="1"]{left:0!important;top:0!important;right:auto!important;bottom:auto!important;margin:0!important;-webkit-transform:none!important;transform:none!important}
 #__hud{position:fixed;left:60px;right:60px;bottom:42px;padding:12px 18px;background:rgba(0,0,0,.78);color:#fff;font:22px sans-serif;z-index:2147483000;pointer-events:none;display:none}
 #__hud_bar{width:100%;height:8px;background:rgba(255,255,255,.28);margin-top:8px}
 #__hud_fill{height:100%;width:0;background:#ff2e63}
@@ -103,25 +127,38 @@
     var marked=document.querySelectorAll('[data-fix-shift="1"]');
     for (var m=0;m<marked.length;m++){ if (marked[m].getElementsByTagName('video').length===0) marked[m].removeAttribute('data-fix-shift'); }
     var vs=document.getElementsByTagName('video');
+    var vh=window.innerHeight||720;
     for (var i=0;i<vs.length;i++){ var v=vs[i];
       if (!isPlayerVideo(v)) continue;
-      // The video plane also has its OWN ignored translate (translateY shows as bottom-half once the
-      // horizontal container is fixed). Neutralize it directly so the video fills its container.
-      v.style.setProperty('top','0','important'); v.style.setProperty('left','0','important');
+      // (A) Strip transforms on the WHOLE ancestor chain + the video. The hardware video plane follows
+      // its layout box only when there is NO transform anywhere above it; a leftover translate on any
+      // ancestor is what drops the picture into the bottom/right. This centred both axes before.
       v.style.setProperty('-webkit-transform','none','important'); v.style.setProperty('transform','none','important');
-      if (v.getBoundingClientRect().left < vw*0.2) continue; // horizontal already aligned
+      for (var a=v.parentNode; a && a.nodeType===1 && a!==document.body; a=a.parentNode){
+        a.style.setProperty('-webkit-transform','none','important'); a.style.setProperty('transform','none','important');
+      }
+      // (B) Removing a translate(-50%,-50%) uncompensates BOTH axes, so pull the shifted container box
+      // back to (0,0). Tag the outermost ancestor whose box is offset to ~half the viewport (either
+      // axis) while its parent sits at ~0; the CSS rule above then forces it to top:0/left:0.
+      var r=v.getBoundingClientRect();
+      if (r.left < vw*0.2 && r.top < vh*0.2) continue; // already aligned on both axes
       var el=v, target=null;
       while (el && el.nodeType===1 && el!==document.body && el!==document.documentElement){
         if (el.getAttribute('data-fix-shift')==='1'){ target=null; break; }
-        var er=el.getBoundingClientRect(), p=el.parentNode, pl=(p&&p.nodeType===1)?p.getBoundingClientRect().left:0;
-        if (er.left>=vw*0.2 && er.left<=vw*0.8 && pl<60) target=el; // keep climbing: want the outermost
+        var er=el.getBoundingClientRect(), p=el.parentNode;
+        var pl=(p&&p.nodeType===1)?p.getBoundingClientRect().left:0, pt=(p&&p.nodeType===1)?p.getBoundingClientRect().top:0;
+        var shiftedX=er.left>=vw*0.2 && er.left<=vw*0.8 && pl<60;
+        var shiftedY=er.top>=vh*0.2 && er.top<=vh*0.8 && pt<60;
+        if (shiftedX || shiftedY) target=el; // keep climbing: want the outermost
         el=p;
       }
-      if (target){ var ol=Math.round(target.getBoundingClientRect().left);
+      if (target){ var ol=Math.round(target.getBoundingClientRect().left), ot=Math.round(target.getBoundingClientRect().top);
         target.setAttribute('data-fix-shift','1'); void target.offsetHeight;
-        var nl=Math.round(target.getBoundingClientRect().left);
-        if (nl>30){ target.style.setProperty('margin-left','-'+nl+'px','important'); void target.offsetHeight; nl=Math.round(target.getBoundingClientRect().left); }
-        keyLog='FIX '+ol+'->'+nl;
+        var nr=target.getBoundingClientRect(), nl=Math.round(nr.left), nt=Math.round(nr.top);
+        if (nl>30) target.style.setProperty('margin-left','-'+nl+'px','important');
+        if (nt>30) target.style.setProperty('margin-top','-'+nt+'px','important');
+        void target.offsetHeight; nr=target.getBoundingClientRect();
+        keyLog='FIX ('+ol+','+ot+')->('+Math.round(nr.left)+','+Math.round(nr.top)+')';
       }
     }
   }
