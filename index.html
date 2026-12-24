@@ -49,7 +49,7 @@
 /* The player centers its <video> with left:50%+transform:translateX(-50%), but this old engine
    ignores transform on the video punch-through plane, pinning it to the right half. Force the box
    directly (transform:none is essential, or clearing left:50% would shove it off the left edge). */
-video[data-force-fs="1"]{position:fixed!important;left:0!important;top:0!important;right:auto!important;bottom:auto!important;width:100%!important;height:100%!important;min-width:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;-webkit-transform:none!important;transform:none!important;z-index:2147483647!important;object-fit:contain!important}
+video[data-force-fs="1"]{position:fixed!important;left:0!important;top:0!important;right:auto!important;bottom:auto!important;width:100%!important;height:100%!important;min-width:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;-webkit-transform:none!important;transform:none!important;object-fit:contain!important}
 #msg{position:fixed;left:0;top:0;right:0;font-size:14px;white-space:pre-wrap;pointer-events:none;color:#9f9}</style>
 </head><body><div id="root"></div><div id="msg">JOJ play…</div>
 <script>
@@ -118,7 +118,7 @@ video[data-force-fs="1"]{position:fixed!important;left:0!important;top:0!importa
     syncVideos();
     var v = document.getElementsByTagName('video')[0];
     if (v){ var r = v.getBoundingClientRect();
-      note('video ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' @' + Math.round(r.left) + ',' + Math.round(r.top) + ' win ' + window.innerWidth + 'x' + window.innerHeight + ' muted=' + v.muted); }
+      note('video ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' @' + Math.round(r.left) + ',' + Math.round(r.top) + ' t=' + Math.round(v.currentTime) + '/' + Math.round(v.duration||0) + '\n' + (keyLog||'(press arrow to seek)')); }
     else if (tries % 3 === 0) {
       // Poster probe: count images, estimate decoded RAM, oversized ratio, one sample URL.
       var imgs = document.getElementsByTagName('img'), loaded=0, oversz=0, px=0, sample='';
