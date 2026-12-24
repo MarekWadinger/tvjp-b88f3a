@@ -1,18 +1,19 @@
 <!doctype html>
 <html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>JOJ play</title>
-<!-- Relative URLs (JOJ's own assets/XHR) resolve to JOJ's host, not our subpath repo.
-     Our own scripts below use absolute URLs so <base> does not redirect them. -->
+<!-- Cobalt (the TV's engine) has no iframes, so HTMLIFrameElement is undefined and
+     react-dom 18's `node instanceof HTMLIFrameElement` throws, blocking every render.
+     A dummy constructor makes that check return false so React 18 mounts. Must run first. -->
+<script>if (typeof window.HTMLIFrameElement === 'undefined') window.HTMLIFrameElement = function(){};</script>
+<!-- Relative URLs (JOJ's own assets/XHR) resolve to JOJ's host, not our subpath repo. -->
 <base href="https://tv-joj-legacy.pages.dev/">
-<!-- Shims first: fills AbortController (absent on the TV tile's Cobalt engine) + any missing ES/URL
-     features via core-js (feature-detected, no-ops when already present). Must run before JOJ's code. -->
+<!-- Shims: AbortController + any missing ES/URL features (feature-detected, no-ops when present). -->
 <script src="https://marekwadinger.github.io/tvjp-b88f3a/polyfills.js"></script>
 <style>html,body{margin:0;height:100%;background:#060520;color:#fff;font-family:sans-serif}
 #msg{position:fixed;left:5%;bottom:5%;font-size:22px;white-space:pre-wrap}</style>
 </head><body><div id="root"></div><div id="msg">JOJ play…</div>
 <script>
-// Loads JOJ Play's OWN TV bundle live from JOJ's host (reference, not a copy) and runs it on the TV.
-// No transpile: the Cobalt tile engine (V8 6.5 / Chrome 65-class) parses JOJ's ES2015 natively.
+// Runs JOJ Play's own TV bundle (its legacy Tizen build) live from JOJ's host on the TV.
 (function () {
   var HOST = 'https://tv-joj-legacy.pages.dev/';
   var msg = document.getElementById('msg');
@@ -32,14 +33,16 @@
   get(HOST, function (html) {
     var m = /static\/js\/main\.[0-9a-f]+\.js/.exec(html);
     if (!m) { say('JOJ changed its TV page: no main script found'); return; }
-    get(HOST + m[0], function (js) {
-      // Point webpack's publicPath at JOJ's host so its images/logos load from there, not from us.
-      js = js.replace(/([a-z])\.p="\.\/"/g, '$1.p="' + HOST + '"');
-      var s = document.createElement('script');
-      s.text = js + '\n//# sourceURL=joj-main.js';
-      document.body.appendChild(s);
-      setTimeout(function(){ if(msg&&msg.parentNode&&document.getElementById('root').childNodes.length) msg.parentNode.removeChild(msg); }, 3000);
-    });
+    // Load the bundle via a real .src <script> (executes reliably on Cobalt). <base> makes its
+    // relative asset/publicPath URLs resolve to JOJ's host.
+    var s = document.createElement('script');
+    s.src = HOST + m[0];
+    document.body.appendChild(s);
+    var tries = 0, t = setInterval(function(){
+      tries++;
+      if (document.getElementById('root').childNodes.length){ if(msg&&msg.parentNode) msg.parentNode.removeChild(msg); clearInterval(t); }
+      else if (tries > 20) clearInterval(t);
+    }, 1000);
   });
 }());
 </script></body></html>
