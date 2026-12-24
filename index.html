@@ -110,7 +110,17 @@ video[data-force-fs="1"]{position:fixed!important;left:0!important;top:0!importa
     var v = document.getElementsByTagName('video')[0];
     if (v){ var r = v.getBoundingClientRect();
       note('video ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' @' + Math.round(r.left) + ',' + Math.round(r.top) + ' win ' + window.innerWidth + 'x' + window.innerHeight + ' muted=' + v.muted); }
-    else { var n = document.getElementById('root').getElementsByTagName('*').length; if (tries % 3 === 0) note('t+' + tries + 's nodes=' + n); }
+    else if (tries % 3 === 0) {
+      // Poster probe: count images, estimate decoded RAM, oversized ratio, one sample URL.
+      var imgs = document.getElementsByTagName('img'), loaded=0, oversz=0, px=0, sample='';
+      for (var k=0;k<imgs.length;k++){ var im=imgs[k];
+        if (im.complete && im.naturalWidth>0){ loaded++; px += im.naturalWidth*im.naturalHeight;
+          var cw = im.clientWidth||0; if (cw>0 && im.naturalWidth > cw*1.5) oversz++;
+          if (!sample && im.src && im.naturalWidth>cw*1.3){ sample = im.naturalWidth+'px->'+cw+'slot '+im.src.replace(/^https?:\/\//,''); }
+        }
+      }
+      note('IMG '+loaded+'/'+imgs.length+' oversz='+oversz+' ~'+Math.round(px*4/1048576)+'MB\n'+(sample||'(no oversized poster yet)').slice(0,180));
+    }
     if (tries > 600) clearInterval(t);
   }, 500);
 }());
