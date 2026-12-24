@@ -1,9 +1,12 @@
 <!doctype html>
 <html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>JOJ play</title>
+<!-- Relative URLs (JOJ's own assets/XHR) resolve to JOJ's host, not our subpath repo.
+     Our own scripts below use absolute URLs so <base> does not redirect them. -->
+<base href="https://tv-joj-legacy.pages.dev/">
 <!-- Shims first: fills AbortController (absent on the TV tile's Cobalt engine) + any missing ES/URL
      features via core-js (feature-detected, no-ops when already present). Must run before JOJ's code. -->
-<script src="./polyfills.js"></script>
+<script src="https://marekwadinger.github.io/tvjp-b88f3a/polyfills.js"></script>
 <style>html,body{margin:0;height:100%;background:#060520;color:#fff;font-family:sans-serif}
 #msg{position:fixed;left:5%;bottom:5%;font-size:22px;white-space:pre-wrap}</style>
 </head><body><div id="root"></div><div id="msg">JOJ play…</div>
@@ -32,7 +35,6 @@
     get(HOST + m[0], function (js) {
       // Point webpack's publicPath at JOJ's host so its images/logos load from there, not from us.
       js = js.replace(/([a-z])\.p="\.\/"/g, '$1.p="' + HOST + '"');
-      history.replaceState(null, '', '/');
       var s = document.createElement('script');
       s.text = js + '\n//# sourceURL=joj-main.js';
       document.body.appendChild(s);
