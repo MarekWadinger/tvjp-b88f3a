@@ -104,14 +104,19 @@ video[data-force-fs="1"]{position:fixed!important;left:0!important;top:0!importa
       else if (!want && v.getAttribute('data-force-fs')==='1'){ v.removeAttribute('data-force-fs'); }
     }
   }
-  // Nav probe: OK (13) works but arrows (37-40) don't move focus — log each key + where focus is,
-  // in capture phase so it fires even if the app stops propagation. Shows if arrows reach the app
-  // and whether activeElement changes (spatial-nav working) or not (spatial-nav dead).
+  // The player's seek control bar never surfaces on this old engine, so Left/Right can't rewind.
+  // When a fullscreen video is playing, seek the <video> directly (±10s) and swallow the key so
+  // the app can't fight it. Browse screens have no data-force-fs video, so arrows still navigate.
   var keyLog='';
   document.addEventListener('keydown', function(e){
-    var k=e.keyCode||e.which, ae=document.activeElement;
-    var who = ae ? (ae.tagName+(ae.className?'.'+String(ae.className).slice(0,18):'')) : 'none';
-    keyLog = 'key '+k+' -> focus '+who;
+    var k=e.keyCode||e.which;
+    var fv=null, vs=document.getElementsByTagName('video');
+    for (var i=0;i<vs.length;i++){ if (vs[i].getAttribute('data-force-fs')==='1'){ fv=vs[i]; break; } }
+    if (fv && fv.duration){
+      if (k===39){ fv.currentTime=Math.min(fv.duration, fv.currentTime+10); e.preventDefault(); e.stopPropagation(); keyLog='seek +10 -> '+Math.round(fv.currentTime); return; }
+      if (k===37){ fv.currentTime=Math.max(0, fv.currentTime-10); e.preventDefault(); e.stopPropagation(); keyLog='seek -10 -> '+Math.round(fv.currentTime); return; }
+    }
+    keyLog='key '+k;
   }, true);
   var tries = 0, t = setInterval(function(){
     tries++;
