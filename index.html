@@ -104,6 +104,15 @@ video[data-force-fs="1"]{position:fixed!important;left:0!important;top:0!importa
       else if (!want && v.getAttribute('data-force-fs')==='1'){ v.removeAttribute('data-force-fs'); }
     }
   }
+  // Nav probe: OK (13) works but arrows (37-40) don't move focus — log each key + where focus is,
+  // in capture phase so it fires even if the app stops propagation. Shows if arrows reach the app
+  // and whether activeElement changes (spatial-nav working) or not (spatial-nav dead).
+  var keyLog='';
+  document.addEventListener('keydown', function(e){
+    var k=e.keyCode||e.which, ae=document.activeElement;
+    var who = ae ? (ae.tagName+(ae.className?'.'+String(ae.className).slice(0,18):'')) : 'none';
+    keyLog = 'key '+k+' -> focus '+who;
+  }, true);
   var tries = 0, t = setInterval(function(){
     tries++;
     syncVideos();
@@ -119,7 +128,7 @@ video[data-force-fs="1"]{position:fixed!important;left:0!important;top:0!importa
           if (!sample && im.src && im.naturalWidth>cw*1.3){ sample = im.naturalWidth+'px->'+cw+'slot '+im.src.replace(/^https?:\/\//,''); }
         }
       }
-      note('IMG '+loaded+'/'+imgs.length+' oversz='+oversz+' ~'+Math.round(px*4/1048576)+'MB\n'+(sample||'(no oversized poster yet)').slice(0,180));
+      note('IMG '+loaded+'/'+imgs.length+' oversz='+oversz+' ~'+Math.round(px*4/1048576)+'MB\n'+(keyLog||'(press an arrow)')+'\n'+(sample||'(no oversized poster yet)').slice(0,160));
     }
     if (tries > 600) clearInterval(t);
   }, 500);
