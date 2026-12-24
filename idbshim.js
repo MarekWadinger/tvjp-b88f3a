@@ -59,4 +59,9 @@
     deleteDatabase: function (name) { return makeReq(function () { delete dbs[name]; }); }
   };
   if (typeof window.IDBKeyRange === 'undefined') window.IDBKeyRange = { only: function (v) { return { only: v }; }, bound: function () { return {}; }, lowerBound: function () { return {}; }, upperBound: function () { return {}; } };
+  // Tivio's isIndexedDbSupported() checks that ALL these globals are non-null, else it takes the
+  // broken cloudfn path. Dummy constructors satisfy the presence check; real use goes through
+  // indexedDB.open above.
+  var NEED = ['IDBCursor','IDBCursorWithValue','IDBDatabase','IDBFactory','IDBIndex','IDBObjectStore','IDBOpenDBRequest','IDBRequest','IDBTransaction','IDBVersionChangeEvent'];
+  for (var _i = 0; _i < NEED.length; _i++) { if (window[NEED[_i]] == null) { try { window[NEED[_i]] = function () {}; } catch (e) {} } }
 })();
