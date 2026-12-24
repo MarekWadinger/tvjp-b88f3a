@@ -35,6 +35,16 @@
 <base href="https://tv-joj-legacy.pages.dev/">
 <!-- core-js + AbortController; ES5 source, parses on the tile engine. -->
 <script src="https://marekwadinger.github.io/tvjp-b88f3a/polyfills.js"></script>
+<!-- core-js polyfills ECMAScript, not DOM. This old tile engine lacks Element.closest/matches
+     (~Chrome 41); JOJ calls .closest() while rendering content, which stalls it on the splash. -->
+<script>
+(function(E){ if(!E) return; var p=E.prototype;
+  if(!p.matches) p.matches = p.msMatchesSelector || p.webkitMatchesSelector || p.mozMatchesSelector ||
+    function(s){ var m=(this.document||this.ownerDocument).querySelectorAll(s),i=m.length; while(--i>=0&&m[i]!==this){} return i>-1; };
+  if(!p.closest) p.closest = function(s){ var el=this; do{ if(el.nodeType===1&&el.matches(s)) return el; el=el.parentElement||el.parentNode; } while(el!==null); return null; };
+  if(!p.remove) p.remove = function(){ if(this.parentNode) this.parentNode.removeChild(this); };
+})(window.Element);
+</script>
 <style>html,body{margin:0;height:100%;background:#060520;color:#fff;font-family:sans-serif}
 #msg{position:fixed;left:5%;bottom:5%;font-size:22px;white-space:pre-wrap}</style>
 </head><body><div id="root"></div><div id="msg">JOJ play…</div>
@@ -53,6 +63,10 @@
     try{Object.defineProperty(e,'code',{value:c});Object.defineProperty(e,'key',{value:c});}catch(x){} }
   window.addEventListener('keydown', fix, true); window.addEventListener('keyup', fix, true);
 
+  // Capture the SDK/app console so a post-mount failure (missing DOM method, rejected fetch) is
+  // visible instead of a frozen splash. Overlay sits above the app (high z-index).
+  if (msg){ msg.style.zIndex='2147483647'; msg.style.background='rgba(0,0,0,0.65)'; msg.style.padding='6px'; msg.style.maxWidth='60%'; msg.style.fontSize='16px'; }
+  ['log','warn','error','info'].forEach(function(k){ var o=console[k]; console[k]=function(){ try{ note('C.'+k[0]+': '+[].slice.call(arguments).map(String).join(' ').slice(0,140)); }catch(e){} if(o) try{o.apply(console,arguments);}catch(e){} }; });
   note('loading main.es5.js…');
   // ponytail: bundle hash pinned (aca5ea60). Re-transpile if JOJ ships a new build.
   // Load our ES5-transpiled copy of JOJ's main bundle; <base> sends its relative asset/XHR to JOJ.
@@ -61,11 +75,13 @@
   s.onload = function(){ note('main.es5 loaded; waiting mount…'); };
   s.onerror = function(){ note('FAILED to load main.es5.js'); };
   document.body.appendChild(s);
+  // Keep the overlay visible even after mount, so a post-splash stall shows its error. The DOM-depth
+  // tick tells live from frozen: it keeps climbing while the app builds content, flat = stuck.
   var tries = 0, t = setInterval(function(){
     tries++;
-    var n = document.getElementById('root').childNodes.length;
-    if (n){ if(msg&&msg.parentNode) msg.parentNode.removeChild(msg); clearInterval(t); }
-    else { if (tries % 3 === 0) note('t+' + tries + 's root=0'); if (tries > 40) { note('gave up at t+'+tries+'s (no mount, no error)'); clearInterval(t); } }
+    var n = document.getElementById('root').getElementsByTagName('*').length;
+    if (tries % 2 === 0) note('t+' + tries + 's nodes=' + n);
+    if (tries > 60) clearInterval(t);
   }, 1000);
 }());
 </script></body></html>
