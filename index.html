@@ -82,9 +82,11 @@
   // tick tells live from frozen: it keeps climbing while the app builds content, flat = stuck.
   var tries = 0, t = setInterval(function(){
     tries++;
-    var n = document.getElementById('root').getElementsByTagName('*').length;
-    if (tries % 2 === 0) note('t+' + tries + 's nodes=' + n);
-    if (tries > 60) clearInterval(t);
+    var v = document.getElementsByTagName('video')[0];
+    if (v){ var r = v.getBoundingClientRect();
+      note('video ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' @' + Math.round(r.left) + ',' + Math.round(r.top) + ' win ' + window.innerWidth + 'x' + window.innerHeight); }
+    else { var n = document.getElementById('root').getElementsByTagName('*').length; if (tries % 3 === 0) note('t+' + tries + 's nodes=' + n); }
+    if (tries > 90) clearInterval(t);
   }, 1000);
 }());
 </script></body></html>
