@@ -105,7 +105,11 @@
     var vs=document.getElementsByTagName('video');
     for (var i=0;i<vs.length;i++){ var v=vs[i];
       if (!isPlayerVideo(v)) continue;
-      if (v.getBoundingClientRect().left < vw*0.2) continue; // already aligned
+      // The video plane also has its OWN ignored translate (translateY shows as bottom-half once the
+      // horizontal container is fixed). Neutralize it directly so the video fills its container.
+      v.style.setProperty('top','0','important'); v.style.setProperty('left','0','important');
+      v.style.setProperty('-webkit-transform','none','important'); v.style.setProperty('transform','none','important');
+      if (v.getBoundingClientRect().left < vw*0.2) continue; // horizontal already aligned
       var el=v, target=null;
       while (el && el.nodeType===1 && el!==document.body && el!==document.documentElement){
         if (el.getAttribute('data-fix-shift')==='1'){ target=null; break; }
