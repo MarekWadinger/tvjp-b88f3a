@@ -87,7 +87,19 @@
   var vp = 'VP ' + window.innerWidth + 'x' + window.innerHeight +
            ' scr ' + (window.screen ? screen.width + 'x' + screen.height : '?') +
            ' dpr ' + (window.devicePixelRatio || 1);
-  function note(t){ log.push(t); if(msg) msg.textContent = vp + ' | ' + log.slice(-2).join(' | '); }
+  var _lastBeacon = '', _beaconAt = 0;
+  function beacon(t){
+    // ponytail: fire-and-forget XHR to the Mac log sink; skip if unchanged or <1.2s since last
+    try {
+      var now = +new Date();
+      if (t === _lastBeacon || now - _beaconAt < 1200) return;
+      _lastBeacon = t; _beaconAt = now;
+      var x = new XMLHttpRequest();
+      x.open('POST', 'http://192.168.100.103:8137/log', true);
+      x.send(vp + ' || ' + t.replace(/\n/g, ' | '));
+    } catch (e) {}
+  }
+  function note(t){ log.push(t); if(msg) msg.textContent = vp + ' | ' + log.slice(-2).join(' | '); beacon(t); }
   // Show silent failures too: a runtime error or a rejected Promise would otherwise leave a blank wait.
   window.onerror = function (m, s, l) { note('ERR: ' + m + ' @' + (s||'') + ':' + (l||'')); };
   window.onunhandledrejection = function (e) { var r = e && e.reason; note('REJECT: ' + ((r&&r.message)||r)); };
